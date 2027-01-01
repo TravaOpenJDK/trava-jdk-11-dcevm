@@ -6,10 +6,10 @@ on:
     inputs:
       source_repo:
         description: Repository with the JDK sources
-        default: HotswapProjects/openjdk-jdk11u-dcevm
+        default: TravaOpenJDK/trava-jdk11u-dcevm
       source_ref:
         description: Branch, tag or commit to build
-        default: dcevm11-jdk-11.0.15-adoptium
+        default: dcevm11-jdk-11.0.33.1
       version_build:
         description: Build number (the part after "+")
         default: '1'
@@ -43,8 +43,8 @@ jobs:
       - name: Check out the JDK sources
         uses: actions/checkout@v7
         with:
-          repository: ${{ inputs.source_repo || 'HotswapProjects/openjdk-jdk11u-dcevm' }}
-          ref: ${{ inputs.source_ref || 'dcevm11-jdk-11.0.15-adoptium' }}
+          repository: ${{ inputs.source_repo || 'TravaOpenJDK/trava-jdk11u-dcevm' }}
+          ref: ${{ inputs.source_ref || 'dcevm11-jdk-11.0.33.1' }}
           path: jdk-source
       - name: Build
         env:
