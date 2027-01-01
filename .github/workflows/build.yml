@@ -1,0 +1,83 @@
+name: Build DCEVM JDK
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      source_repo:
+        description: Repository with the JDK sources
+        default: HotswapProjects/openjdk-jdk11u-dcevm
+      source_ref:
+        description: Branch, tag or commit to build
+        default: dcevm11-jdk-11.0.15-adoptium
+      version_build:
+        description: Build number (the part after "+")
+        default: '1'
+      hotswap_agent_version:
+        description: HotswapAgent version on Maven Central
+        default: 2.0.5
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ARCHIVE_NAME: Openjdk11u-dcevm-linux-x64
+
+jobs:
+  build:
+    name: Build (Linux x64)
+    runs-on: ubuntu-24.04
+    # An old distribution on purpose: the JDK then runs on any Linux with glibc 2.28 or newer.
+    container: almalinux:8
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build dependencies
+        run: scripts/install-deps-el8.sh
+      # The inputs are empty on pull requests, so the defaults are repeated here.
+      - name: Check out the JDK sources
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.source_repo || 'HotswapProjects/openjdk-jdk11u-dcevm' }}
+          ref: ${{ inputs.source_ref || 'dcevm11-jdk-11.0.15-adoptium' }}
+          path: jdk-source
+      - name: Build
+        env:
+          BOOT_JDK: /usr/lib/jvm/java-11-openjdk
+          VERSION_BUILD: ${{ inputs.version_build || '1' }}
+          HOTSWAP_AGENT_VERSION: ${{ inputs.hotswap_agent_version || '2.0.5' }}
+        run: scripts/build.sh jdk-source dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+
+  test:
+    name: Smoke test (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: dist
+      - name: Unpack
+        run: |
+          (cd dist && sha256sum -c "$ARCHIVE_NAME.tar.gz.sha256")
+          mkdir jdk
+          tar -xzf "dist/$ARCHIVE_NAME.tar.gz" -C jdk --strip-components=1
+      - name: Smoke test
+        run: scripts/smoke-test.sh jdk
