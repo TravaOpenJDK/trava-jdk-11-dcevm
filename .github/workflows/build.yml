@@ -20,8 +20,9 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its running build. Manual builds never cancel each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -48,6 +49,7 @@ jobs:
       - name: Build
         env:
           BOOT_JDK: /usr/lib/jvm/java-11-openjdk
+          CACERTS_FILE: /etc/pki/java/cacerts
           VERSION_BUILD: ${{ inputs.version_build || '1' }}
           HOTSWAP_AGENT_VERSION: ${{ inputs.hotswap_agent_version || '2.0.5' }}
         run: scripts/build.sh jdk-source dist

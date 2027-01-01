@@ -4,6 +4,7 @@
 # Usage: scripts/build.sh <source-dir> <output-dir>
 # Environment:
 #   BOOT_JDK               JDK used to run the build (required)
+#   CACERTS_FILE           keystore with the CA certificates to bundle (required)
 #   VERSION_BUILD          build number, the part after "+" (default: 1)
 #   HOTSWAP_AGENT_VERSION  HotswapAgent release on Maven Central (default: 2.0.5)
 #   ARCHIVE_NAME           name of the package without extension
@@ -13,6 +14,7 @@ mkdir -p "$2"
 src=$(cd "$1" && pwd)
 out=$(cd "$2" && pwd)
 : "${BOOT_JDK:?BOOT_JDK is not set}"
+: "${CACERTS_FILE:?CACERTS_FILE is not set}"
 version_build=${VERSION_BUILD:-1}
 ha_version=${HOTSWAP_AGENT_VERSION:-2.0.5}
 archive=${ARCHIVE_NAME:-Openjdk11u-dcevm-linux-x64}
@@ -34,6 +36,8 @@ bash configure \
   --with-debug-level=release \
   --with-native-debug-symbols=none \
   --with-freetype=bundled \
+  --with-stdc++lib=static \
+  --with-cacerts-file="$CACERTS_FILE" \
   --disable-warnings-as-errors \
   --with-vendor-name=TravaOpenJDK \
   --with-vendor-url=https://github.com/TravaOpenJDK \
@@ -47,6 +51,10 @@ make images
 image=$(echo "$src"/build/*/images/jdk)
 if [ ! -x "$image/bin/java" ]; then
   echo "Expected exactly one built JDK, found: $image" >&2
+  exit 1
+fi
+if ! cmp "$CACERTS_FILE" "$image/lib/security/cacerts"; then
+  echo "The JDK does not contain the CA certificates from $CACERTS_FILE" >&2
   exit 1
 fi
 version=$(sed -n 's/^JAVA_VERSION="\(.*\)"$/\1/p' "$image/release")
