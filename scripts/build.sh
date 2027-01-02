@@ -62,6 +62,8 @@ name="dcevm-$version+$version_build"
 
 rm -rf "${out:?}/$name"
 cp -a "$image" "$out/$name"
+# Sample applications, which the earlier releases did not include either.
+rm -rf "$out/$name/demo"
 # The JVM looks for exactly these file names.
 mkdir -p "$out/$name/lib/hotswap"
 cp "$agents"/hotswap-agent.jar "$agents"/hotswap-agent-core.jar "$out/$name/lib/hotswap/"
